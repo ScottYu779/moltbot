@@ -75,6 +75,9 @@ const OLLAMA_DEFAULT_COST = {
   cacheWrite: 0,
 };
 
+// Anthropic custom endpoint support
+const ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com";
+
 interface OllamaModel {
   name: string;
   modified_at: string;
@@ -341,6 +344,15 @@ function buildSyntheticProvider(): ProviderConfig {
   };
 }
 
+function buildAnthropicProvider(): ProviderConfig {
+  const baseUrl = process.env.ANTHROPIC_BASE_URL?.trim() || ANTHROPIC_DEFAULT_BASE_URL;
+  return {
+    baseUrl,
+    api: "anthropic-messages",
+    models: [], // Will use pi-ai's built-in Anthropic models
+  };
+}
+
 async function buildVeniceProvider(): Promise<ProviderConfig> {
   const models = await discoverVeniceModels();
   return {
@@ -416,6 +428,17 @@ export async function resolveImplicitProviders(params: {
     resolveApiKeyFromProfiles({ provider: "ollama", store: authStore });
   if (ollamaKey) {
     providers.ollama = { ...(await buildOllamaProvider()), apiKey: ollamaKey };
+  }
+
+  // Anthropic custom endpoint support - only add if ANTHROPIC_BASE_URL is set
+  const anthropicBaseUrl = process.env.ANTHROPIC_BASE_URL?.trim();
+  if (anthropicBaseUrl) {
+    const anthropicKey =
+      resolveEnvApiKeyVarName("anthropic") ??
+      resolveApiKeyFromProfiles({ provider: "anthropic", store: authStore });
+    if (anthropicKey) {
+      providers.anthropic = { ...buildAnthropicProvider(), apiKey: anthropicKey };
+    }
   }
 
   return providers;
